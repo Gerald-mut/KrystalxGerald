@@ -16,9 +16,12 @@ def whatsapp():
     resp.message(reply_text)
     return str(resp)
 
-@app.route("/", methods=["GET"])
+@app.route("/", methods=["GET", "POST"])
 def health():
+    if request.method == "POST":
+        return whatsapp()
     return "CivicLens AI is running."
+
 
 if __name__ == "__main__":
     app.run(port=5000, debug=True)

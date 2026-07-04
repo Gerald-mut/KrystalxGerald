@@ -21,6 +21,7 @@ def type_of_bill(title: str) -> dict:
     result = {"found": True, "title": bills["title"], "stage": bills['status']}
 
     return result
+
 def get_bill_outcome(title: str) -> dict:
     bill = BILLS.get(title.lower())
     if bill is None:
@@ -54,14 +55,10 @@ def get_participation_instructions(county: str = None) -> str:
                 text += f"\n\nNote for this event: {note}"
     return text
 
-
 def get_bill_status(title: str) -> dict:
     return type_of_bill(title)
-
-
 def list_constituencies(county: str) -> list:
     return list(COUNTIES.get(county.lower(), {}).keys())
-
 
 def get_mp_vote(county: str, constituency: str, bill_name: str) -> dict:
     county_data = COUNTIES.get(county.lower(), {})
@@ -79,6 +76,58 @@ def get_mp_vote(county: str, constituency: str, bill_name: str) -> dict:
 
     return {"found": True, "mp": mp, "vote": vote_record}
 
+def get_county_participation_details(county: str) -> dict:
+    county_key = county.strip().lower()
+    events = PARTICIPATION_EVENTS.get(county_key)
+    if events is None:
+        return {
+            "found": False,
+            "events_found": False,
+            "message": f"Sorry, I couldn't find any county named '{county}'."
+        }
+
+    if not events:
+        instructions = get_participation_instructions()
+        return {
+            "found": True,
+            "events_found": False,
+            "message": (
+                f"There are no upcoming public participation events scheduled for {county.title()} County at the moment.\n\n"
+                f"{instructions}"
+            )
+        }
+
+    # We have events!
+    message_parts = [f"Here are the upcoming public participation events in *{county.title()} County*:\n"]
+
+    for idx, event in enumerate(events, 1):
+        bill_name = event["bill"]
+        # Lookup summary of the bill
+        bill_data = BILLS.get(bill_name.lower())
+        summary = "No summary available."
+        if bill_data:
+            summary = bill_data.get("summaries", {}).get("general_citizen", "No summary available.")
+
+        event_str = (
+            f"{idx}. *{bill_name}*\n"
+            f"   - *Date*: {event['date']}\n"
+            f"   - *Venue*: {event['venue']}\n"
+            f"   - *Mode*: {event['mode']}\n"
+            f"   - *What it is about*: {summary}\n"
+        )
+        message_parts.append(event_str)
+
+    # How to participate
+    instructions = get_participation_instructions(county)
+    message_parts.append(f"\n{instructions}")
+
+    return {
+        "found": True,
+        "events_found": True,
+        "message": "\n".join(message_parts)
+    }
+
+
 
 if __name__ == "__main__":
     print(check_eligibility())
@@ -91,3 +140,9 @@ if __name__ == "__main__":
     print(list_constituencies("nairobi"))
     print(get_mp_vote("nairobi", "westlands", "Finance Bill 2026"))
     print(get_mp_vote("nairobi", "westlands", "Nonexistent Bill"))
+    print("\n--- Testing Participation Details workflow ---")
+    print(get_county_participation_details("nairobi")["message"])
+    print("\n--- Testing Participation Details for County with no events ---")
+    print(get_county_participation_details("kisumu")["message"])
+    print("\n--- Testing Participation Details for Unknown County ---")
+    print(get_county_participation_details("mombasa county")["message"])

@@ -12,6 +12,39 @@ from data.participation import (
     MODE_NOTES,
 )
 from services.document_search import search_documents
+from services.deepseek import query_deepseek
+
+BILL_EMAILS = {
+    "affordable housing bill": "clerk.nationalassembly@parliament.go.ke",
+    "finance bill 2026": "clerk.nationalassembly@parliament.go.ke",
+    "data protection (amendment) bill": "clerk.nationalassembly@parliament.go.ke",
+}
+
+MEMORANDUM_SYSTEM_PROMPT = (
+    "You are CivicLens AI. Your task is to write a brief, professional written memorandum on behalf of a citizen "
+    "addressing the Clerk of the National Assembly regarding a specific bill in Kenya.\n"
+    "Draft a concise memorandum (under 200 words) using formal language. Structure it with:\n"
+    "1. A header (To, From, Date, Subject)\n"
+    "2. A brief, polite introduction expressing the citizen's perspective\n"
+    "3. 2-3 short, clear points based directly on the feedback provided by the citizen\n"
+    "4. A respectful conclusion urging the Parliament to consider the feedback.\n"
+    "Keep it very direct, simple, and clean. Do not include place-holders or brackets. Use the date July 4, 2026."
+)
+
+def generate_fallback_memorandum(bill_name, user_feedback):
+    return (
+        f"MEMORANDUM\n\n"
+        f"TO: The Clerk of the National Assembly\n"
+        f"FROM: Concerned Citizen\n"
+        f"DATE: July 4, 2026\n"
+        f"SUBJECT: Submission of Memorandum on the {bill_name}\n\n"
+        f"I am writing to submit my feedback regarding the {bill_name}.\n"
+        f"Specifically, I would like to express the following concerns/suggestions:\n"
+        f"- {user_feedback}\n\n"
+        f"I request the committee to take these views into consideration during the public participation review.\n\n"
+        f"Respectfully submitted,\n"
+        f"Concerned Citizen"
+    )
 
 # ---- Session storage: one entry per WhatsApp phone number ----
 SESSIONS = {}  # { phone_number: {"state": "MAIN_MENU", "data": {}} }
@@ -36,7 +69,7 @@ MAIN_MENU = (
 
 
 def _bill_list_text():
-    return "\n".join(f"- {b['title']}" for b in BILLS.values())
+    return "\n".join(f"{i + 1}️⃣ {b['title']}" for i, b in enumerate(BILLS.values()))
 
 
 def _match_bill(user_text):
@@ -66,7 +99,7 @@ def handle_message(user, body):
     if state == "MAIN_MENU":
         if lower == "1":
             session["state"] = "BILLS_CHOOSE_BILL"
-            return f"📄 Available bills:\n{_bill_list_text()}\n\nReply with the bill name."
+            return f"📄 Available bills:\n{_bill_list_text()}\n\nReply with a number."
         if lower == "2":
             session["state"] = "PARTICIPATION_CHOOSE_COUNTY"
             return "📍 Which county are you in? (e.g. Nairobi, Kiambu, Mombasa, Kisumu)"
@@ -80,9 +113,19 @@ def handle_message(user, body):
 
     # ---------------- BRANCH 1: UNDERSTAND A BILL ----------------
     if state == "BILLS_CHOOSE_BILL":
-        matched_key = _match_bill(text)
+        matched_key = None
+        try:
+            index = int(text) - 1
+            if 0 <= index < len(BILLS):
+                matched_key = list(BILLS.keys())[index]
+        except (ValueError, TypeError):
+            pass
+
         if not matched_key:
-            return f"Couldn't find that bill. Try one of:\n{_bill_list_text()}"
+            matched_key = _match_bill(text)
+
+        if not matched_key:
+            return f"Couldn't find that bill. Try replying with a number from the list:\n{_bill_list_text()}"
         session["data"]["bill_key"] = matched_key
         session["state"] = "BILLS_CHOOSE_PERSONA"
         options = "\n".join(
@@ -164,21 +207,80 @@ def handle_message(user, body):
 
         if events:
             reply = f"🗓️ Upcoming public participation in {county.title()}:\n"
-            for e in events:
-                reply += f"- {e['bill']}: {e['date']} at {e['venue']} ({e['mode']})\n"
-            # Add a mode-specific tip for the first event, since that's the
-            # most likely one a user in this county would actually attend.
+            for i, e in enumerate(events):
+                reply += f"{i + 1}️⃣ {e['bill']}: {e['date']} at {e['venue']} ({e['mode']})\n"
+            
             mode_note = MODE_NOTES.get(events[0]["mode"])
             if mode_note:
                 reply += f"\n💡 {mode_note}\n"
+                
+            reply += (
+                f"\nWould you like to prepare a short written memorandum for one of these bills?\n"
+                f"Reply with the number of the bill (e.g. 1) to generate one, or reply MENU to go back."
+            )
+            session["state"] = "PARTICIPATION_SELECT_EVENT"
+            session["data"] = {
+                "county": county,
+                "events": events
+            }
+            return reply
         else:
-            reply = f"No public participation events scheduled in {county.title()} right now.\n"
+            reply = (
+                f"No public participation events scheduled in {county.title()} right now.\n\n"
+                f"{HOW_TO_PARTICIPATE}\n\n"
+                f"Reply MENU to go back."
+            )
+            session["state"] = "MAIN_MENU"
+            session["data"] = {}
+            return reply
 
-        reply += f"\n{HOW_TO_PARTICIPATE}"
+    if state == "PARTICIPATION_SELECT_EVENT":
+        events = session["data"].get("events", [])
+        try:
+            index = int(text) - 1
+            if 0 <= index < len(events):
+                selected_event = events[index]
+            else:
+                raise ValueError
+        except (ValueError, TypeError):
+            choices = "\n".join(f"{i + 1}️⃣ {e['bill']}" for i, e in enumerate(events))
+            return f"Please reply with a valid number from the list:\n{choices}\n\nOr reply MENU to go back."
 
+        bill_name = selected_event["bill"]
+        session["data"]["selected_bill"] = bill_name
+        session["state"] = "PARTICIPATION_MEMORANDUM_PROMPT"
+        return (
+            f"You selected: {bill_name}\n\n"
+            f"What is your main concern or feedback regarding this bill? "
+            f"Tell me in a sentence or two, and I will generate a custom memorandum for you!"
+        )
+
+    if state == "PARTICIPATION_MEMORANDUM_PROMPT":
+        bill_name = session["data"]["selected_bill"]
+        user_feedback = text
+
+        llm_prompt = f"Bill Name: {bill_name}\nCitizen Feedback: {user_feedback}"
+        memo_text = query_deepseek(MEMORANDUM_SYSTEM_PROMPT, llm_prompt)
+        
+        if not memo_text:
+            memo_text = generate_fallback_memorandum(bill_name, user_feedback)
+
+        email = BILL_EMAILS.get(bill_name.lower(), "clerk@parliament.go.ke")
+        
+        reply = (
+            f"📝 Here is your custom memorandum for *{bill_name}*:\n\n"
+            f"📧 **Send this email to:** `{email}`\n"
+            f"✉️ **Subject:** `Submission of Memorandum on the {bill_name}`\n\n"
+            f"**Copy the text below into your email body:**\n"
+            f"----------------------------------------\n"
+            f"{memo_text}\n"
+            f"----------------------------------------\n\n"
+            f"Reply MENU to go back."
+        )
+        
         session["state"] = "MAIN_MENU"
         session["data"] = {}
-        return reply + "\n\nReply MENU to go back."
+        return reply
 
     # ---------------- BRANCH 4: ASK CIVIC AI ----------------
     if state == "ASK_CIVIC_AI":
