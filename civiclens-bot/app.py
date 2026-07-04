@@ -27,7 +27,7 @@ def whatsapp():
 
     resp = MessagingResponse()
     resp.message(reply_text)
-    return str(resp)
+    return str(resp), 200, {"Content-Type": "text/xml"}
 
 @app.route("/", methods=["GET", "POST"])
 def health():
