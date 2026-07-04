@@ -1,8 +1,6 @@
 # state_machine.py
-# Phase 7, Branches 1-2: "Understand a Bill" and "Know How My MP Voted"
-# fully built and testable. Branches 3-4 (Public Participation, Ask Civic AI)
-# are added the same way, one at a time, after this branch is confirmed working.
-
+import time
+import logging
 from data.bills import BILLS, PERSONAS, PERSONA_LABELS
 from data.votes import is_known_county as votes_is_known_county, get_constituencies, get_mp_and_votes
 from data.participation import (
@@ -13,6 +11,10 @@ from data.participation import (
 )
 from services.document_search import search_documents
 from services.deepseek import query_deepseek
+from data.strings import STRINGS
+from services.rule_engine import get_bill_outcome
+
+logger = logging.getLogger(__name__)
 
 BILL_EMAILS = {
     "affordable housing bill": "clerk.nationalassembly@parliament.go.ke",
@@ -47,29 +49,33 @@ def generate_fallback_memorandum(bill_name, user_feedback):
     )
 
 # ---- Session storage: one entry per WhatsApp phone number ----
-SESSIONS = {}  # { phone_number: {"state": "MAIN_MENU", "data": {}} }
+SESSIONS = {}  # { phone_number: {"state": "MAIN_MENU", "data": {}, "last_accessed": float} }
+SESSION_TIMEOUT_SECONDS = 15 * 60  # 15 minutes of inactivity
 
+def cleanup_expired_sessions():
+    now = time.time()
+    expired = [
+        u for u, s in SESSIONS.items()
+        if now - s.get("last_accessed", now) > SESSION_TIMEOUT_SECONDS
+    ]
+    if expired:
+        logger.info("Session cleanup: Pruning %d expired sessions.", len(expired))
+        for u in expired:
+            del SESSIONS[u]
 
 def get_session(user):
+    cleanup_expired_sessions()
+    now = time.time()
     if user not in SESSIONS:
-        SESSIONS[user] = {"state": "MAIN_MENU", "data": {}}
+        SESSIONS[user] = {"state": "MAIN_MENU", "data": {}, "last_accessed": now}
+    else:
+        SESSIONS[user]["last_accessed"] = now
     return SESSIONS[user]
 
 
-# ---- Main menu text ----
-MAIN_MENU = (
-    "👋 Welcome to CivicLens AI\n\n"
-    "Choose a service:\n"
-    "1️⃣ Understand a Bill\n"
-    "2️⃣ Public Participation\n"
-    "3️⃣ Know How My MP Voted\n"
-    "4️⃣ Ask Civic AI\n\n"
-    "Reply with a number (1-4). Reply MENU anytime to come back here."
-)
-
-
 def _bill_list_text():
-    return "\n".join(f"{i + 1}️⃣ {b['title']}" for i, b in enumerate(BILLS.values()))
+    # Plain text numbers added for screen readers
+    return "\n".join(f"{i + 1}. {i + 1}️⃣ {b['title']}" for i, b in enumerate(BILLS.values()))
 
 
 def _match_bill(user_text):
@@ -89,27 +95,38 @@ def handle_message(user, body):
 
     # Global shortcut: works from anywhere, any state
     if lower in ("menu", "hi", "hello", "start"):
+        logger.info("AUDIT - Action: MENU Reset")
         session["state"] = "MAIN_MENU"
         session["data"] = {}
-        return MAIN_MENU
+        return STRINGS["MAIN_MENU"]
 
     state = session["state"]
 
     # ---------------- MAIN MENU ----------------
     if state == "MAIN_MENU":
         if lower == "1":
+            logger.info("AUDIT - Action: Main Menu Selection - Target: Understand a Bill")
             session["state"] = "BILLS_CHOOSE_BILL"
-            return f"📄 Available bills:\n{_bill_list_text()}\n\nReply with a number."
+            return STRINGS["CHOOSE_BILL_PROMPT"].format(bills=_bill_list_text())
         if lower == "2":
+            logger.info("AUDIT - Action: Main Menu Selection - Target: Public Participation")
             session["state"] = "PARTICIPATION_CHOOSE_COUNTY"
-            return "📍 Which county are you in? (e.g. Nairobi, Kiambu, Mombasa, Kisumu)"
+            return STRINGS["CHOOSE_COUNTY_PROMPT"]
         if lower == "3":
+            logger.info("AUDIT - Action: Main Menu Selection - Target: Know How My MP Voted")
             session["state"] = "VOTES_CHOOSE_COUNTY"
-            return "📍 Which county is your MP in? (e.g. Nairobi, Kiambu, Mombasa, Kisumu)"
+            return STRINGS["MP_COUNTY_PROMPT"]
         if lower == "4":
+            logger.info("AUDIT - Action: Main Menu Selection - Target: Ask Civic AI")
             session["state"] = "ASK_CIVIC_AI"
-            return "💬 Go ahead, ask a question about a bill or a civic process (e.g. 'What is VAT?')."
-        return "Sorry, that option isn't available yet.\n\n" + MAIN_MENU
+            return STRINGS["ASK_CIVIC_AI_PROMPT"]
+        if lower == "5":
+            logger.info("AUDIT - Action: Main Menu Selection - Target: About & Disclosures")
+            # Clear state to avoid getting stuck in about
+            session["state"] = "MAIN_MENU"
+            session["data"] = {}
+            return STRINGS["ABOUT_MENU"]
+        return STRINGS["OPTION_NOT_AVAILABLE"] + STRINGS["MAIN_MENU"]
 
     # ---------------- BRANCH 1: UNDERSTAND A BILL ----------------
     if state == "BILLS_CHOOSE_BILL":
@@ -125,99 +142,114 @@ def handle_message(user, body):
             matched_key = _match_bill(text)
 
         if not matched_key:
-            return f"Couldn't find that bill. Try replying with a number from the list:\n{_bill_list_text()}"
+            logger.warning("AUDIT - Warning: Failed to resolve bill choice from input: '%s'", text[:20])
+            return STRINGS["CHOOSE_BILL_INVALID"].format(bills=_bill_list_text())
+        
+        logger.info("AUDIT - Action: Bill Selected - Target: %s", matched_key)
         session["data"]["bill_key"] = matched_key
         session["state"] = "BILLS_CHOOSE_PERSONA"
         options = "\n".join(
-            f"{i + 1}️⃣ {PERSONA_LABELS[p]}" for i, p in enumerate(PERSONAS)
+            f"{i + 1}. {i + 1}️⃣ {PERSONA_LABELS[p]}" for i, p in enumerate(PERSONAS)
         )
         bill_title = BILLS[matched_key]["title"]
-        return f"You picked: {bill_title}\n\nWho are you?\n{options}"
+        return STRINGS["CHOOSE_PERSONA_PROMPT"].format(title=bill_title, options=options)
 
     if state == "BILLS_CHOOSE_PERSONA":
         try:
             index = int(text) - 1
-            if index < 0:
+            if index < 0 or index >= len(PERSONAS):
                 raise ValueError
             persona = PERSONAS[index]
         except (ValueError, IndexError):
             options = "\n".join(
-                f"{i + 1}️⃣ {PERSONA_LABELS[p]}" for i, p in enumerate(PERSONAS)
+                f"{i + 1}. {i + 1}️⃣ {PERSONA_LABELS[p]}" for i, p in enumerate(PERSONAS)
             )
-            return f"Please reply with a number from the list:\n{options}"
+            return STRINGS["CHOOSE_PERSONA_INVALID"].format(options=options)
 
-        bill = BILLS[session["data"]["bill_key"]]
+        bill_key = session["data"]["bill_key"]
+        bill = BILLS[bill_key]
         summary = bill["summaries"][persona]
+
+        logger.info("AUDIT - Action: Persona Summary Rendered - Bill: %s - Persona: %s", bill_key, persona)
 
         # Reset session back to the main menu now that this flow is complete
         session["state"] = "MAIN_MENU"
         session["data"] = {}
 
-        return (
-            f"📌 {bill['title']} — for {PERSONA_LABELS[persona]}s:\n{summary}\n\n"
-            f"Reply MENU for more."
+        return STRINGS["CHOOSE_PERSONA_RESULT"].format(
+            title=bill["title"],
+            persona_label=PERSONA_LABELS[persona],
+            summary=summary
         )
 
     # ---------------- BRANCH 2: KNOW HOW MY MP VOTED ----------------
     if state == "VOTES_CHOOSE_COUNTY":
         county = text.strip()
         if not votes_is_known_county(county):
-            return "Didn't recognize that county. Try: Nairobi, Kiambu, Mombasa, or Kisumu."
+            logger.warning("AUDIT - Warning: Unknown county inputted for votes lookup: '%s'", county[:30])
+            return STRINGS["MP_COUNTY_INVALID"]
+        
+        logger.info("AUDIT - Action: County Selected for MP Vote - Target: %s", county)
         constituencies = get_constituencies(county)
         session["data"]["county"] = county
         session["state"] = "VOTES_CHOOSE_CONSTITUENCY"
-        options = "\n".join(f"{i + 1}️⃣ {c}" for i, c in enumerate(constituencies))
-        return f"Constituencies in {county.title()}:\n{options}\n\nReply with a number."
+        options = "\n".join(f"{i + 1}. {i + 1}️⃣ {c}" for i, c in enumerate(constituencies))
+        return STRINGS["MP_CONSTITUENCIES_PROMPT"].format(county=county.title(), options=options)
 
     if state == "VOTES_CHOOSE_CONSTITUENCY":
         county = session["data"]["county"]
         constituencies = get_constituencies(county)
         try:
             index = int(text) - 1
-            if index < 0:
+            if index < 0 or index >= len(constituencies):
                 raise ValueError
             constituency = constituencies[index]
         except (ValueError, IndexError):
-            options = "\n".join(f"{i + 1}️⃣ {c}" for i, c in enumerate(constituencies))
-            return f"Please reply with a number from the list:\n{options}"
+            options = "\n".join(f"{i + 1}. {i + 1}️⃣ {c}" for i, c in enumerate(constituencies))
+            return STRINGS["MP_CONSTITUENCY_INVALID"].format(options=options)
 
+        logger.info("AUDIT - Action: Constituency Selected for MP Vote - County: %s - Constituency: %s", county, constituency)
         record = get_mp_and_votes(county, constituency)
         mp = record["mp"]
         votes = record["votes"]
 
-        reply = f"Your MP: {mp['name']} ({constituency}, {mp['party']})\n\n"
+        reply = STRINGS["MP_RECORD_HEADER"].format(name=mp["name"], constituency=constituency, party=mp["party"])
         if votes:
-            reply += "🗳️ Voting record:\n"
+            reply += STRINGS["MP_VOTES_HEADER"]
             for v in votes:
-                reply += f"- {v['bill']}: voted {v['vote']}\n  Reason: {v['reason']}\n  Source: {v['source']}\n"
+                reply += STRINGS["MP_VOTES_ENTRY"].format(
+                    bill=v["bill"],
+                    vote=v["vote"],
+                    reason=v["reason"],
+                    source=v["source"]
+                )
         else:
-            reply += "No recorded votes yet for this MP in our system."
+            reply += STRINGS["MP_NO_VOTES"]
 
         session["state"] = "MAIN_MENU"
         session["data"] = {}
-        return reply + "\nReply MENU to go back."
+        return reply + STRINGS["MP_FOOTER"]
 
     # ---------------- BRANCH 3: PUBLIC PARTICIPATION ----------------
     if state == "PARTICIPATION_CHOOSE_COUNTY":
         county = text.strip()
         if not participation_is_known_county(county):
-            return "Didn't recognize that county. Try: Nairobi, Kiambu, Mombasa, or Kisumu."
+            logger.warning("AUDIT - Warning: Unknown county inputted for participation: '%s'", county[:30])
+            return STRINGS["CHOOSE_COUNTY_INVALID"]
 
+        logger.info("AUDIT - Action: County Selected for Participation - Target: %s", county)
         events = get_events_for_county(county)
 
         if events:
-            reply = f"🗓️ Upcoming public participation in {county.title()}:\n"
+            reply = STRINGS["PARTICIPATION_EVENTS_HEADER"].format(county=county.title())
             for i, e in enumerate(events):
-                reply += f"{i + 1}️⃣ {e['bill']}: {e['date']} at {e['venue']} ({e['mode']})\n"
+                reply += f"{i + 1}. {i + 1}️⃣ {e['bill']}: {e['date']} at {e['venue']} ({e['mode']})\n"
             
             mode_note = MODE_NOTES.get(events[0]["mode"])
             if mode_note:
                 reply += f"\n💡 {mode_note}\n"
                 
-            reply += (
-                f"\nWould you like to prepare a short written memorandum for one of these bills?\n"
-                f"Reply with the number of the bill (e.g. 1) to generate one, or reply MENU to go back."
-            )
+            reply += STRINGS["PARTICIPATION_EVENTS_PROMPT"]
             session["state"] = "PARTICIPATION_SELECT_EVENT"
             session["data"] = {
                 "county": county,
@@ -225,10 +257,9 @@ def handle_message(user, body):
             }
             return reply
         else:
-            reply = (
-                f"No public participation events scheduled in {county.title()} right now.\n\n"
-                f"{HOW_TO_PARTICIPATE}\n\n"
-                f"Reply MENU to go back."
+            reply = STRINGS["PARTICIPATION_NO_EVENTS"].format(
+                county=county.title(),
+                instructions=HOW_TO_PARTICIPATE
             )
             session["state"] = "MAIN_MENU"
             session["data"] = {}
@@ -243,22 +274,20 @@ def handle_message(user, body):
             else:
                 raise ValueError
         except (ValueError, TypeError):
-            choices = "\n".join(f"{i + 1}️⃣ {e['bill']}" for i, e in enumerate(events))
-            return f"Please reply with a valid number from the list:\n{choices}\n\nOr reply MENU to go back."
+            choices = "\n".join(f"{i + 1}. {i + 1}️⃣ {e['bill']}" for i, e in enumerate(events))
+            return STRINGS["PARTICIPATION_INVALID_EVENT"].format(choices=choices)
 
         bill_name = selected_event["bill"]
+        logger.info("AUDIT - Action: Bill Selected for Memorandum - Bill: %s", bill_name)
         session["data"]["selected_bill"] = bill_name
         session["state"] = "PARTICIPATION_MEMORANDUM_PROMPT"
-        return (
-            f"You selected: {bill_name}\n\n"
-            f"What is your main concern or feedback regarding this bill? "
-            f"Tell me in a sentence or two, and I will generate a custom memorandum for you!"
-        )
+        return STRINGS["PARTICIPATION_FEEDBACK_PROMPT"].format(bill=bill_name)
 
     if state == "PARTICIPATION_MEMORANDUM_PROMPT":
         bill_name = session["data"]["selected_bill"]
         user_feedback = text
 
+        logger.info("AUDIT - Action: Memorandum Generation Requested - Bill: %s (length: %d chars)", bill_name, len(user_feedback))
         llm_prompt = f"Bill Name: {bill_name}\nCitizen Feedback: {user_feedback}"
         memo_text = query_deepseek(MEMORANDUM_SYSTEM_PROMPT, llm_prompt)
         
@@ -267,15 +296,10 @@ def handle_message(user, body):
 
         email = BILL_EMAILS.get(bill_name.lower(), "clerk@parliament.go.ke")
         
-        reply = (
-            f"📝 Here is your custom memorandum for *{bill_name}*:\n\n"
-            f"📧 **Send this email to:** `{email}`\n"
-            f"✉️ **Subject:** `Submission of Memorandum on the {bill_name}`\n\n"
-            f"**Copy the text below into your email body:**\n"
-            f"----------------------------------------\n"
-            f"{memo_text}\n"
-            f"----------------------------------------\n\n"
-            f"Reply MENU to go back."
+        reply = STRINGS["PARTICIPATION_MEMO_RESPONSE"].format(
+            bill=bill_name,
+            email=email,
+            memo_text=memo_text
         )
         
         session["state"] = "MAIN_MENU"
@@ -284,40 +308,40 @@ def handle_message(user, body):
 
     # ---------------- BRANCH 4: ASK CIVIC AI ----------------
     if state == "ASK_CIVIC_AI":
+        logger.info("AUDIT - Action: Ask Civic AI Question - Length: %d chars", len(text))
         result = search_documents(text)
         session["state"] = "MAIN_MENU"
         session["data"] = {}
 
         if result["source"] is None:
-            # Out-of-scope or no-confident-match message — no source line needed.
-            return result["answer"] + "\n\nReply MENU to go back."
+            return STRINGS["ASK_CIVIC_AI_RESPONSE"].format(answer=result["answer"])
 
-        return (
-            f"{result['answer']}\n\n"
-            f"Source: {result['source']}, {result['clause']}\n\n"
-            f"Reply MENU to go back."
+        return STRINGS["ASK_CIVIC_AI_RESPONSE_WITH_SOURCE"].format(
+            answer=result["answer"],
+            source=result["source"],
+            clause=result["clause"]
         )
 
     # ---------------- FALLBACK ----------------
     # Safety net: if session ever ends up in an unrecognized state, reset it.
     session["state"] = "MAIN_MENU"
     session["data"] = {}
-    return MAIN_MENU
-# conversation state logic
+    return STRINGS["MAIN_MENU"]
 
-from services.rule_engine import get_bill_outcome
-from data.participation import HOW_TO_PARTICIPATE
 
 def get_bill_status_response(selected_bill: str) -> str:
     outcome_data = get_bill_outcome(selected_bill)
 
     if outcome_data["passed"]:
-        response = f"*{outcome_data['title']}* has already been *PASSED* into law."
+        response = (
+            f"*{outcome_data['title']}* has already been *PASSED* into law.\n\n"
+            f"Source: {outcome_data['source']}"
+        )
     else:
         response = (
             f"*{outcome_data['title']}* has not been passed yet (Status: {outcome_data['outcome']}).\n\n"
             f"You still have an opportunity to make your voice heard!\n\n"
-            f"{HOW_TO_PARTICIPATE}"
+            f"{HOW_TO_PARTICIPATE}\n\n"
+            f"Source: {outcome_data['source']}"
         )
     return response
-

@@ -17,6 +17,8 @@ DOCUMENT_CHUNKS = [
         ),
         "source": "Finance Bill 2026",
         "clause": "Clause 24",
+        "verified": False,
+        "provenance": "Mock Finance Bill 2026 draft placeholder text"
     },
     {
         "text": (
@@ -26,6 +28,8 @@ DOCUMENT_CHUNKS = [
         ),
         "source": "Affordable Housing Bill",
         "clause": "Clause 12",
+        "verified": True,
+        "provenance": "Affordable Housing Act 2024 published text (modified for 2026 context)"
     },
     {
         "text": (
@@ -35,6 +39,8 @@ DOCUMENT_CHUNKS = [
         ),
         "source": "Constitution of Kenya",
         "clause": "Article 118",
+        "verified": True,
+        "provenance": "Article 118 of the Constitution of Kenya 2010 verbatim text"
     },
     {
         "text": (
@@ -44,6 +50,8 @@ DOCUMENT_CHUNKS = [
         ),
         "source": "Standard Legislative Process Guide",
         "clause": "General procedure",
+        "verified": True,
+        "provenance": "Official Parliament of Kenya legislative guidelines"
     },
     {
         "text": (
@@ -53,6 +61,8 @@ DOCUMENT_CHUNKS = [
         ),
         "source": "Finance Bill 2026",
         "clause": "Clause 19",
+        "verified": False,
+        "provenance": "Mock Finance Bill 2026 draft placeholder text"
     },
     {
         "text": (
@@ -62,6 +72,8 @@ DOCUMENT_CHUNKS = [
         ),
         "source": "Data Protection (Amendment) Bill",
         "clause": "Clause 9",
+        "verified": False,
+        "provenance": "Mock Data Protection (Amendment) Bill draft placeholder text"
     },
     {
         "text": (
@@ -71,6 +83,8 @@ DOCUMENT_CHUNKS = [
         ),
         "source": "Standard Legislative Process Guide",
         "clause": "General procedure",
+        "verified": True,
+        "provenance": "Official Parliament of Kenya Standing Orders"
     },
     {
         "text": (
@@ -80,6 +94,8 @@ DOCUMENT_CHUNKS = [
         ),
         "source": "Parliamentary Records Guide",
         "clause": "General reference",
+        "verified": True,
+        "provenance": "Official Parliament of Kenya Hansard publication guide"
     },
 ]
 
@@ -91,16 +107,11 @@ CIVIC_SCOPE_KEYWORDS = [
     "parliament", "mp", "vote", "voting", "hansard", "committee",
     "public participation", "participation", "constitution", "clause",
     "reading", "law", "legislation", "data protection", "budget",
-    "county", "constituency", "civic",
+    "county", "constituency", "civic", "memorandum", "memoranda", "submission",
 ]
 
-OUT_OF_SCOPE_MESSAGE = (
-    "I'm only able to answer questions about bills and civic processes, using "
-    "official documents like Finance Bills, Hansard, and Committee Reports. "
-    "Try asking something like 'What is VAT?' or 'What is committee stage?'"
-)
+from data.strings import STRINGS
 
-NO_CONFIDENT_MATCH_MESSAGE = (
-    "I couldn't find an official source that confidently answers that. "
-    "Try rephrasing, or ask about a specific bill, tax, or civic process term."
-)
+OUT_OF_SCOPE_MESSAGE = STRINGS["OUT_OF_SCOPE_MESSAGE"]
+NO_CONFIDENT_MATCH_MESSAGE = STRINGS["NO_CONFIDENT_MATCH_MESSAGE"]
+

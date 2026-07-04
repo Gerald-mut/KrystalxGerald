@@ -11,6 +11,9 @@ BILLS = {
     "health bill": {
         "title": "The Health Bill 2026",
         "status": "Committee Stage",
+        "verified": False,
+        "provenance": "Representative draft based on Kenya Gazette Supplement No. 12",
+        "source": "National Assembly Gazette Supplement No. 12 of 2026",
         "summaries": {
             "student": (
                 "Expands coverage for student health insurance under university "
@@ -37,6 +40,9 @@ BILLS = {
     "finance bill": {
         "title": "The Finance Bill 2026",
         "status": "Committee Stage",
+        "verified": False,
+        "provenance": "Representative draft based on Kenya Finance Bill draft publication",
+        "source": "National Assembly Gazette Supplement No. 35 of 2026",
         "summaries": {
             "student": (
                 "Reduces VAT relief on some digital learning tools and adjusts "
@@ -65,6 +71,9 @@ BILLS = {
     "forest conservation bill": {
         "title": "The Forest Conservation and Management (Amendment) Bill",
         "status": "First Reading",
+        "verified": False,
+        "provenance": "Representative draft based on Forest Conservation and Management Act amendments",
+        "source": "National Assembly Gazette Supplement No. 48 of 2026",
         "summaries": {
             "student": (
                 "Introduces new environmental studies requirements tied to "

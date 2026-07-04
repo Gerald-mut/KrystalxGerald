@@ -6,7 +6,12 @@
 COUNTIES = {
     "nairobi": {
         "westlands": {
-            "mp": {"name": "Hon. Jane Wanjiku", "party": "Sample Party A"},
+            "mp": {
+                "name": "Hon. Jane Wanjiku",
+                "party": "Sample Party A",
+                "verified": False,
+                "provenance": "Mock database record representing local MP vote records"
+            },
             "votes": [
                 {
                     "bill": "Finance Bill 2026",
@@ -23,7 +28,12 @@ COUNTIES = {
             ],
         },
         "embakasi east": {
-            "mp": {"name": "Hon. David Mwangi", "party": "Sample Party C"},
+            "mp": {
+                "name": "Hon. David Mwangi",
+                "party": "Sample Party C",
+                "verified": False,
+                "provenance": "Mock database record representing local MP vote records"
+            },
             "votes": [
                 {
                     "bill": "Finance Bill 2026",
@@ -36,7 +46,12 @@ COUNTIES = {
     },
     "kiambu": {
         "ruiru": {
-            "mp": {"name": "Hon. Peter Kamau", "party": "Sample Party B"},
+            "mp": {
+                "name": "Hon. Peter Kamau",
+                "party": "Sample Party B",
+                "verified": False,
+                "provenance": "Mock database record representing local MP vote records"
+            },
             "votes": [
                 {
                     "bill": "Finance Bill 2026",
@@ -47,7 +62,12 @@ COUNTIES = {
             ],
         },
         "kiambaa": {
-            "mp": {"name": "Hon. Grace Njeri", "party": "Sample Party A"},
+            "mp": {
+                "name": "Hon. Grace Njeri",
+                "party": "Sample Party A",
+                "verified": False,
+                "provenance": "Mock database record representing local MP vote records"
+            },
             "votes": [
                 {
                     "bill": "Affordable Housing Bill",
@@ -60,7 +80,12 @@ COUNTIES = {
     },
     "mombasa": {
         "nyali": {
-            "mp": {"name": "Hon. Ali Said", "party": "Sample Party A"},
+            "mp": {
+                "name": "Hon. Ali Said",
+                "party": "Sample Party A",
+                "verified": False,
+                "provenance": "Mock database record representing local MP vote records"
+            },
             "votes": [
                 {
                     "bill": "Data Protection (Amendment) Bill",
@@ -73,7 +98,12 @@ COUNTIES = {
     },
     "kisumu": {
         "kisumu east": {
-            "mp": {"name": "Hon. Achieng Otieno", "party": "Sample Party C"},
+            "mp": {
+                "name": "Hon. Achieng Otieno",
+                "party": "Sample Party C",
+                "verified": False,
+                "provenance": "Mock database record representing local MP vote records"
+            },
             "votes": [],  # used to test the "no recorded votes yet" path
         },
     },
