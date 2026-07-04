@@ -44,8 +44,8 @@ When citizens face massive information barriers, public participation becomes pe
 ### Quick Start
 ```bash
 # 1. Clone the repo
-git clone https://github.com/[org]/[repo].git
-cd [repo]
+git clone https://github.com/KrystalxGerald/paza.git
+cd paza
 
 # 2. Create a virtual environment
 python -m venv venv
