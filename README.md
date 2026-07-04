@@ -1,34 +1,40 @@
-# [Project Name]
+# Paza
 Built during the Democracy & AI Hackathon — July 4th, 2026 Hosted by Mozilla Foundation & KamiLimu
 
 ## Team
 | Name | Role | GitHub |
 | --- | --- | --- |
-| [Full Name] | [Role, e.g. ML Engineer] | [@handle] |
-| [Full Name] | [Role, e.g. Backend] | [@handle] |
+| Krystal Akinyi | Software Developer and Cybersecurity Specialist | @Krease-c |
+| Gerald Muteru | Sotware Developer | @Gerald-mut |
 
-**Team Name:** [Insert Team Name]  
-**University:** [Insert University Name]
+**Team Name:** [T022 
+**University:** Meru University of Science and Technology
 
 ## Problem & User
 ### Problem Statement
-[e.g. Rural citizens cannot track how county budgets are spent because audit reports are published as lengthy, technical English PDFs on desktop-optimised websites — a last-mile delivery and comprehension barrier for WhatsApp-reliant, vernacular-speaking populations.]
+Young Kenyan taxpayers, university students, informal workers, and digitally active citizens face growing distrust in government taxation and public finance decision-making, as seen during the Finance Bill 2024 and Finance Bill 2026 protests. This distrust intensified after the July 2024 Court of Appeal ruling that declared the Finance Act 2023 unconstitutional because Parliament introduced 18 new provisions after public participation had closed and failed to explain why citizens’ views were rejected, effectively limiting meaningful public scrutiny. The problem is driven by the lack of accessible, citizen-friendly tools that track public spending. Existing initiatives such as Mzalendo and International Budget Partnership Kenya improve transparency, but they still require users to navigate technical documents that many citizens cannot easily understand. An AI-powered civic engagement tool that simplifies pending legislation into plain-language summaries for different citizens, tracks public participation opportunities and deadlines, surfaces how elected MPs voted on key bills and why, and answers citizen questions with sourced excerpts from official bill
+text delivered over WhatsApp for accessibility could improve transparency, rebuild public trust, and strengthen democratic participation in Kenya while protecting citizen privacy and avoiding political bias.
+
 
 ### Target User
 | Dimension | Detail |
 | --- | --- |
-| **Primary user** | [e.g. A smallholder farmer in Migori County who uses WhatsApp daily] |
-| **Tech comfort** | [e.g. Comfortable with WhatsApp voice notes and text; no email] |
-| **Language** | [e.g. Swahili, Sheng, Dholuo — not English] |
-| **Current workflow** | [e.g. Hears about projects from local radio or baraza, has no way to verify] |
+| **Primary user** | A young Kenyan voter, student, or informal worker who relies on WhatsApp for daily information. |
+| **Tech comfort** | Comfortable with WhatsApp texts and mobile data; has email access on their phone to copy/paste and send generated memoranda. |
+| **Language** | English (English-only text today, with translation-ready locale dictionaries in data/strings.py). |
+| **Current workflow** | Interacts with the WhatsApp bot to verify bill details, look up MP vote lists, and copy/paste generated memoranda into their email client. |
 
 ### The Specific Gap
-* **What's already there:** [e.g. International Budget Partnership Kenya's County Budget Transparency Survey; Auditor-General audit reports]
-* **Why it falls short:** [e.g. Published as 200+ page English PDFs; require desktop browser, stable internet, and advanced literacy]
-* **The gap we fill:** [e.g. Real-time, simplified Swahili/Sheng summaries delivered on WhatsApp — no PDFs, no English, no desktop required]
+* **What's already there:** The official Parliament of Kenya portal, Hansard transcript publications, and watchdog websites like Mzalendo.
+* **Why it falls short:** Information is buried in 100+ page legal PDF documents written in highly technical English. Searching for how an MP voted requires reading massive textual records, and submitting a memorandum requires formal writing and email access, which is a structural barrier for mobile-first citizens.
+* **The gap we fill:** A conversational WhatsApp bot that:
+  - Translates and simplifies bills into short summaries customized by persona (e.g., student, small business owner, farmer).
+  - Enables instant MP voting history lookups by county and constituency.
+  - Outlines local public participation calendars and venues.
+  - Automatically drafts formal, formatted written memoranda using the citizen's raw feedback to easily submit to Parliament via email.
 
 ### Why It Matters
-[e.g. When rural citizens can't track county spending, projects stall, funds divert, and the accountability loop between citizen and government breaks. Closing this information gap restores a basic democratic feedback mechanism: informed citizens can ask better questions, demand answers, and vote accordingly.]
+When citizens face massive information barriers, public participation becomes performative, leading to policy alienation and civil unrest. By translating dense bills into custom, easy-to-read mobile messages and providing ready-to-send memorandum drafts directly on WhatsApp, we close the gap between citizens and lawmakers. This gives everyday Kenyans the agency to submit their inputs and hold their elected representatives accountable before laws are enacted.
 
 ## Run Instructions
 ### Prerequisites
