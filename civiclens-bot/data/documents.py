@@ -47,9 +47,9 @@ DOCUMENT_CHUNKS = [
     },
     {
         "text": (
-            "The Finance Bill 2026 revises the VAT registration threshold, "
-            "requiring more small businesses with lower annual turnover to "
-            "register for VAT than under the previous threshold."
+            "The Finance Bill 2026 revises the value-added tax registration "
+            "threshold, requiring more small businesses with lower annual "
+            "turnover to register than under the previous threshold."
         ),
         "source": "Finance Bill 2026",
         "clause": "Clause 19",
@@ -104,4 +104,3 @@ NO_CONFIDENT_MATCH_MESSAGE = (
     "I couldn't find an official source that confidently answers that. "
     "Try rephrasing, or ask about a specific bill, tax, or civic process term."
 )
-
